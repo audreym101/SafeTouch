@@ -30,7 +30,8 @@ namespace SafeTouch.UI.Screens
             list.gameObject.AddComponent<LayoutElement>();
             stars = UIFactory.Label(col, "", Theme.Title, Theme.Ink, TextAnchor.MiddleCenter, true);
             UIFactory.Spacer(col, 1f);
-            done = UIFactory.Button(col, "", Theme.Sun, Theme.Ink, () => { if (onDone != null) onDone(); });
+            // Once only: a quick second tap must not complete the Memory Quest twice.
+            done = UIFactory.Button(col, "", Theme.Sun, Theme.Ink, () => { var d = onDone; onDone = null; if (d != null) d(); });
         }
 
         /// <summary>Shows the certificate. Each idea is (colour, text).</summary>

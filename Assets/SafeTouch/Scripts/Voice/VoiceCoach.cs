@@ -52,6 +52,9 @@ namespace SafeTouch.Voice
         /// <summary>The microphone card's "Not now" (or Android's "Don't allow"): NO buttons until the app is opened again.</summary>
         public bool Declined { get { return declined; } }
 
+        /// <summary>True when the voice could be used if the child asks for it again (switched on, and the phone has a mic).</summary>
+        public bool CanAskAgain { get { return Enabled && MicrophoneInput.HasDevice; } }
+
         /// <summary>Lets the app ask about the microphone again (the My NO screen's "Use my voice" button).</summary>
         public void AllowAskingAgain()
         {
@@ -96,6 +99,7 @@ namespace SafeTouch.Voice
             if (microphone == null) microphone = GetComponent<MicrophoneInput>();
             if (microphone == null) microphone = gameObject.AddComponent<MicrophoneInput>();
             microphone.SamplesReady += OnSamples;
+            microphone.Lost += OnMicrophoneLost;
         }
 
         /// <summary>Uses the typical talking pitch for the age group until the child is heard talking.</summary>
@@ -142,6 +146,7 @@ namespace SafeTouch.Voice
         public void Stop()
         {
             attempt++;
+            askingAndroid = 0;
             Listening = false;
             onNo = null;
             onTalk = null;
@@ -163,7 +168,7 @@ namespace SafeTouch.Voice
                 ExplainMicrophone(blocked, yes =>
                 {
                     if (ask != attempt) return;   // the child left the lesson meanwhile
-                    if (!yes) { declined = true; Deliver(NoRating.NothingHeard()); return; }
+                    if (!yes) { declined = true; MicrophoneInput.Log("the child chose Not now"); Deliver(NoRating.NothingHeard()); return; }
                     if (blocked) { MicrophoneInput.OpenAppSettings(); Deliver(NoRating.NothingHeard()); return; }
                     AskAndroid(ask);
                 });
@@ -185,26 +190,94 @@ namespace SafeTouch.Voice
             segmenter.Reset();
             listenStart = Time.unscaledTime;
             Listening = true;
+            MicrophoneInput.Log(continuous ? "listening for every NO" : onTalk != null ? "listening for the warm-up" : "listening for a NO");
         }
+
+        // ---- Android's microphone question ----
+
+        int askingAndroid;      // the try waiting for Android's answer, 0 when none
+        float askedAndroidAt;
+        bool leftForQuestion;   // the app lost focus while Android asked (the question is on screen)
+        float focusBackAt;
+
+        /// <summary>Waits this long, back in the app with no answer, before taking the question as closed.</summary>
+        const float NoAnswerBackSeconds = 1.5f;
+        /// <summary>...or this long if the question never took the app's focus at all.</summary>
+        const float NoAnswerSeconds = 20f;
 
         void AskAndroid(int ask)
         {
-            MicrophoneInput.RequestPermission(granted =>
-            {
-                if (ask != attempt) return;
-                permitted = granted;
-                if (!granted) { declined = true; Deliver(NoRating.NothingHeard()); }
-                else Begin();
-            });
+            askingAndroid = ask;
+            askedAndroidAt = Time.unscaledTime;
+            leftForQuestion = false;
+            MicrophoneInput.RequestPermission(answer => AndroidAnswered(ask, answer));
+        }
+
+        void AndroidAnswered(int ask, MicrophoneAnswer answer)
+        {
+            if (askingAndroid != ask) return;   // answered already (the callback, or the check in Update)
+            askingAndroid = 0;
+            if (ask != attempt) return;         // the child left the lesson meanwhile
+            permitted = answer == MicrophoneAnswer.Granted;
+            if (permitted) { Begin(); return; }
+            // "Don't allow": NO buttons for the rest of this visit. Closed without an answer: the next try asks again.
+            if (answer != MicrophoneAnswer.Dismissed) declined = true;
+            Deliver(NoRating.NothingHeard());
+        }
+
+        /// <summary>
+        /// A safety net for Android's question: if the app is back in front and no answer came, it looks at the
+        /// permission itself. So a lost answer can never leave the voice card waiting.
+        /// </summary>
+        void CheckAndroidAnswer()
+        {
+            if (askingAndroid == 0) return;
+            float now = Time.unscaledTime;
+            bool waitedBack = leftForQuestion && Application.isFocused && now - focusBackAt > NoAnswerBackSeconds;
+            bool waitedLong = now - askedAndroidAt > NoAnswerSeconds;
+            if (!waitedBack && !waitedLong) return;
+            bool allowed = MicrophoneInput.Authorized;
+            MicrophoneInput.Log("no answer from Android's question; the microphone is " + (allowed ? "allowed" : "not allowed"));
+            AndroidAnswered(askingAndroid, allowed ? MicrophoneAnswer.Granted : MicrophoneAnswer.Dismissed);
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (askingAndroid == 0) return;
+            if (!focused) leftForQuestion = true;
+            else focusBackAt = Time.unscaledTime;
+        }
+
+        /// <summary>Back from the background while listening: a fresh start, with the full time to answer.</summary>
+        void OnApplicationPause(bool paused)
+        {
+            if (paused || !Listening) return;
+            ring.Clear();
+            analyzer.Reset();
+            segmenter.Reset();
+            Level01 = 0f;
+            listenStart = Time.unscaledTime;
+        }
+
+        /// <summary>The microphone stopped and couldn't be opened again: end this try, so the child can tap or try again.</summary>
+        void OnMicrophoneLost()
+        {
+            if (!Listening) return;
+            permitted = MicrophoneInput.Authorized;
+            Deliver(NoRating.NothingHeard());
         }
 
         void Update()
         {
+            CheckAndroidAnswer();
             // The child can't answer while the phone is reading to them: the wait starts after.
             if (Listening && ReadAloud.Speaking) listenStart = Time.unscaledTime;
             // Silence for too long: hand back "nothing heard" so the lesson can encourage the child.
             if (Listening && !continuous && !segmenter.InUtterance && Time.unscaledTime - listenStart > noAnswerSeconds)
+            {
+                MicrophoneInput.Log(string.Format("nothing heard in {0:0} s (the room is at {1:0} dB)", noAnswerSeconds, segmenter.NoiseFloorDb));
                 Deliver(NoRating.NothingHeard());
+            }
         }
 
         void OnSamples(float[] samples, int count)
@@ -245,6 +318,8 @@ namespace SafeTouch.Voice
                 return;
             }
             var rating = NoCoach.Rate(utterance, settings);
+            MicrophoneInput.Log(string.Format("heard {0:0.00} s, {1:0} dB above the room, {2:0}% voiced: {3} stars, {4}",
+                utterance.Duration, utterance.LoudnessAboveFloor, utterance.VoicedFraction * 100f, rating.stars, rating.tip));
             if (continuous)
             {
                 // A scrape, a rustle or a bump is not a word: with no voice in it, keep listening for the real NO.

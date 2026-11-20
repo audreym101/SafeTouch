@@ -161,9 +161,12 @@ namespace SafeTouch.Lessons
             if (zoneLabels.ContainsKey(zone) && zoneLabels[zone] != null) Destroy(zoneLabels[zone]);
             float middle = zone == "red" ? RedRadius : zone == "yellow" ? (RedRadius + YellowRadius) * 0.5f : (YellowRadius + GreenRadius) * 0.5f;
             var centre = keza.transform.position;
-            var toward = where.HasValue ? Vector3.ProjectOnPlane(where.Value - centre, Vector3.up) : Vector3.ProjectOnPlane(game.AR.CameraTransform.position - centre, Vector3.up);
-            // The red label goes beside the guide at waist height, clear of the body and the name.
-            if (zone == "red") toward = Vector3.ProjectOnPlane(game.AR.CameraTransform.right, Vector3.up);
+            // Each colour has its own place, as the camera sees it: red beside the guide at waist height, yellow to
+            // the left, green in front. Placed where the child tapped, two taps on the same side put the yellow and
+            // green labels on top of each other.
+            var right = Vector3.ProjectOnPlane(game.AR.CameraTransform.right, Vector3.up).normalized;
+            var toCamera = Vector3.ProjectOnPlane(game.AR.CameraTransform.position - centre, Vector3.up).normalized;
+            var toward = zone == "red" ? right : zone == "yellow" ? -right * 0.85f + toCamera * 0.5f : toCamera * 0.9f + right * 0.45f;
             if (toward.sqrMagnitude < 0.0001f) toward = Vector3.forward;
             var spot = centre + toward.normalized * middle + Vector3.up * (zone == "red" ? 0.32f : 0.12f);
             var label = ARFx.Label(ZoneLabel(zone), spot, Theme.WithAlpha(zoneColors[zone], 1f), 0.8f);
@@ -366,6 +369,9 @@ namespace SafeTouch.Lessons
 
             game.AR.Touch.DragEnabled = false;
             game.AR.Touch.BeginManipulate(keza.transform, 1f, 2.6f);
+            // "Look closer" really looks closer: at her normal size the dots were a few pixels wide on a phone,
+            // too small for a child's finger. Pinching still makes her smaller (back to normal) or bigger.
+            keza.transform.localScale = savedScale * 1.8f;
             Header(Older ? T("bubble.g.step2", "Step 2 of 4: my body") : T("body.step", "Step 1 of 4: my body"));
             TouchHint(T("body.touch", "Pinch to make {0} bigger. Drag to turn. Tap the glowing dots."));
             Prompt(T("body.title", "Keza's body"),
@@ -502,6 +508,7 @@ namespace SafeTouch.Lessons
                 keza.Bounce();
                 ARFx.Burst(keza.transform.position + Vector3.up * 0.5f, Theme.Sun);
                 game.Audio.PlaySFX("badge");
+                TouchHint(T("body.touch", "Pinch to make {0} bigger. Drag to turn. Tap the glowing dots."));   // not the last "Tap: Chest"
                 Prompt(string.Format(T("body.find.done.title", "{0} of {1}!"), found, findRounds),
                     T("body.find.done", "You know the names. Red dots are private. A doctor may check them only with a parent there."),
                     new PromptOption(T("body.done", "I know my body!"), Theme.Primary, () => LeaveBody(Older ? (System.Action)StrangerVisits : GrandmaVisits)));
@@ -543,6 +550,10 @@ namespace SafeTouch.Lessons
 
         void LeaveBody(System.Action next = null)
         {
+            // Once only: "I know my body!" stays on screen while Grandma walks up, and a second tap
+            // brought a second Grandma (and a second point).
+            if (phase != Phase.Body) return;
+            if (next != null) ClearAnswers();   // the button goes at once, not when the next question comes
             finding = null;
             findQueue.Clear();
             if (bodyMap != null) bodyMap.Hide();
@@ -562,9 +573,19 @@ namespace SafeTouch.Lessons
 
         // ---- Steps 2-4: visitors (ages 9 to 11: step 3 is someone new, step 4 online) ----
 
+        /// <summary>
+        /// While a visitor walks up, the card says so. It used to keep the last question (with "I know my body!"
+        /// still on it) for the ten seconds the visitor took to arrive.
+        /// </summary>
+        void Arriving()
+        {
+            Prompt(T("bubble.coming.title", "Someone is coming"), T("bubble.coming.body", "Watch: which colour do they stop in?"));
+        }
+
         void GrandmaVisits()
         {
             Header(T("bubble.step2", "Step 2 of 4: Grandma visits"));
+            Arriving();
             TouchHint(T("bubble.touch.drag", "Drag a person to see which zone they are in."));
             var grandma = Spawn(T("bubble.grandma", "Grandma"), Theme.Sun, VisitorStart, -110f);
             grandma.WalkTo(game.AR.PointAroundCharacter(YellowRadius, -110f), () =>
@@ -592,6 +613,7 @@ namespace SafeTouch.Lessons
         void ClassmateVisits()
         {
             Header(T("bubble.step3", "Step 3 of 4: a classmate"));
+            Arriving();
             // A child, not an adult: the Classmate model (SafeTouch > 4. Build Character Prefabs).
             var friend = Spawn(T("bubble.classmate", "Classmate"), Theme.Primary, VisitorStart, 110f, "child");
             bool firstTry = true;
@@ -621,6 +643,7 @@ namespace SafeTouch.Lessons
         void StrangerVisits()
         {
             Header(Older ? T("bubble.g.step3", "Step 3 of 4: someone new") : T("bubble.step4", "Step 4 of 4: someone new"));
+            Arriving();
             var stranger = Spawn(T("bubble.stranger", "Someone new"), new Color(0.55f, 0.6f, 0.68f), VisitorStart, 150f);
             bool firstTry = true;
             stranger.WalkTo(game.AR.PointAroundCharacter(YellowRadius - 0.05f, 150f), () =>

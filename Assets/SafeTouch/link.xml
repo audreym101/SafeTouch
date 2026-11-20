@@ -1,0 +1,10 @@
+<!--
+  Keeps engine classes that the build would otherwise strip because no script names them.
+  GameObject.CreatePrimitive(Quad/Plane) adds a MeshCollider; without this, every floor effect
+  (shadows, ripples, zone circles) logged "Can't add component because class 'MeshCollider' doesn't exist!" on the phone.
+-->
+<linker>
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.MeshCollider" preserve="all" />
+  </assembly>
+</linker>

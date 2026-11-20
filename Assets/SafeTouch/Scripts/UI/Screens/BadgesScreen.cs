@@ -30,6 +30,7 @@ namespace SafeTouch.UI.Screens
         RectTransform list;
         readonly List<RectTransform> pops = new List<RectTransform>();
         readonly List<RectTransform> pulses = new List<RectTransform>();
+        bool popsSettled;
         float shownAt;
 
         public override string Name { get { return "badges"; } }
@@ -59,6 +60,7 @@ namespace SafeTouch.UI.Screens
             BuildShelf();
             BuildRecords(progress);
             shownAt = Time.unscaledTime;
+            popsSettled = false;
             Tick();
         }
 
@@ -66,7 +68,10 @@ namespace SafeTouch.UI.Screens
         public void Tick()
         {
             float t = Time.unscaledTime - shownAt;
-            for (int i = 0; i < pops.Count; i++)
+            // Once everything has popped in, the sizes are left alone: setting them every frame fought the
+            // record tiles' own press animation, so tapping them looked like nothing happened.
+            bool popping = t < pops.Count * 0.07f + 0.4f;
+            for (int i = 0; i < pops.Count && (popping || !popsSettled); i++)
             {
                 if (pops[i] == null) continue;
                 float local = Mathf.Clamp01((t - i * 0.07f) / 0.35f);
@@ -74,6 +79,7 @@ namespace SafeTouch.UI.Screens
                 float s = local < 1f ? Mathf.Sin(local * Mathf.PI * 0.62f) * 1.12f / Mathf.Sin(Mathf.PI * 0.62f) : 1f;
                 pops[i].localScale = Vector3.one * Mathf.Max(0.001f, local >= 1f ? 1f : s);
             }
+            popsSettled = !popping;
             foreach (var p in pulses)
                 if (p != null) p.localScale = Vector3.one * (1f + 0.08f * Mathf.Sin(Time.unscaledTime * 4f));
         }

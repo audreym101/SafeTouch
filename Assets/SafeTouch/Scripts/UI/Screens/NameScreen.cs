@@ -76,6 +76,15 @@ namespace SafeTouch.UI.Screens
             UpdatePreview();
         }
 
+        /// <summary>
+        /// The typed name is forgotten when the screen closes; it opens again with the saved name. Otherwise,
+        /// after a parent deleted the child's progress, the next child found the old child's name already typed.
+        /// </summary>
+        public override void OnHide()
+        {
+            field.text = "";
+        }
+
         void UpdatePreview()
         {
             var clean = Localization.CleanName(field.text);

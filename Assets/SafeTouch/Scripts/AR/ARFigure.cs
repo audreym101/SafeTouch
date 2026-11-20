@@ -179,6 +179,37 @@ namespace SafeTouch.AR
             mesh.fontSize = 64;
             mesh.characterSize = 0.0065f;
             mesh.color = new Color(0.12f, 0.16f, 0.27f);   // Theme.Ink
+            speech.AddComponent<KeepInView>().halfWidth = 0.18f;   // half the card's width, in its own units
+        }
+
+        /// <summary>
+        /// Slides a speech bubble sideways, just enough to keep it on the screen. A visitor standing near the edge
+        /// had their words cut off ("Can I have a h...").
+        /// </summary>
+        class KeepInView : MonoBehaviour
+        {
+            public float halfWidth;
+            Vector3 home;
+            bool started;
+
+            void LateUpdate()
+            {
+                if (!started) { home = transform.localPosition; started = true; }
+                transform.localPosition = home;
+                var cam = Camera.main;
+                if (cam == null) return;
+                var right = cam.transform.right * halfWidth * transform.lossyScale.x;
+                var left = cam.WorldToScreenPoint(transform.position - right);
+                var rightEdge = cam.WorldToScreenPoint(transform.position + right);
+                if (left.z <= 0f || rightEdge.z <= 0f) return;   // behind the camera
+                float width = rightEdge.x - left.x;
+                if (width <= 1f) return;
+                float margin = Screen.width * 0.02f, shift = 0f;
+                if (width > Screen.width - 2f * margin) shift = Screen.width * 0.5f - (left.x + rightEdge.x) * 0.5f;   // too wide: centre it
+                else if (left.x < margin) shift = margin - left.x;
+                else if (rightEdge.x > Screen.width - margin) shift = Screen.width - margin - rightEdge.x;
+                if (shift != 0f) transform.position += cam.transform.right * (shift / width) * 2f * halfWidth * transform.lossyScale.x;
+            }
         }
 
         static string Wrap(string text, int width)

@@ -68,6 +68,7 @@ namespace SafeTouch.UI
             if (canvas == null) canvas = GetComponentInChildren<Canvas>();
             if (canvas.GetComponent<ResponsiveCanvas>() == null) canvas.gameObject.AddComponent<ResponsiveCanvas>();
             if (canvas.GetComponent<TextSizer>() == null) canvas.gameObject.AddComponent<TextSizer>();   // the letter size chosen in Settings
+            SetTapTolerance();
 
             // Fills the whole screen behind the safe area: notches, rounded corners and
             // tablet margins show the app's colour instead of black. Hidden on the see-through 3D screens.
@@ -130,6 +131,23 @@ namespace SafeTouch.UI
         void OnDestroy()
         {
             Localization.Changed -= RefreshActive;
+        }
+
+        /// <summary>How far a finger may slide during a tap, in millimetres, before it counts as a scroll.</summary>
+        const float TapToleranceMm = 3.5f;
+
+        /// <summary>
+        /// Unity's default is 10 pixels, which is under a millimetre on a phone: a child's tap on a button in
+        /// any scrolling screen (the lesson map, My NO, badges, the grown-ups' pages) moved a little, became a
+        /// scroll, and the button did nothing. The tolerance is set in millimetres, so it is the same on every screen.
+        /// </summary>
+        static void SetTapTolerance()
+        {
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            if (es == null) es = FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>();
+            if (es == null) return;
+            float dpi = Screen.dpi > 0f ? Screen.dpi : 160f;   // some phones report 0
+            es.pixelDragThreshold = Mathf.Max(10, Mathf.RoundToInt(TapToleranceMm / 25.4f * dpi));
         }
 
         void Update()
@@ -202,6 +220,22 @@ namespace SafeTouch.UI
         }
 
         public bool Asking { get { return questionPanel != null && questionPanel.activeSelf; } }
+
+        /// <summary>The back button on an open question card: the same as its "Not now".</summary>
+        public void DeclineQuestion()
+        {
+            if (Asking) Answer(false);
+        }
+
+        /// <summary>
+        /// The phone's back button. An open question card closes like "Not now"; otherwise the screen's own
+        /// back arrow runs, so the button and the arrow always lead to the same place.
+        /// </summary>
+        public void Back()
+        {
+            if (Asking) { DeclineQuestion(); return; }
+            if (active != null) active.GoBack();
+        }
 
         void HideQuestion()
         {

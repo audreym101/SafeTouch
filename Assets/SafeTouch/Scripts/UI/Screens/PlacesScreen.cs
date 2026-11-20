@@ -31,7 +31,8 @@ namespace SafeTouch.UI.Screens
             for (int i = 0; i < Ids.Length; i++)
             {
                 string id = Ids[i];
-                buttons[i] = UIFactory.Button(col, "", Theme.Card, Theme.Ink, () => { if (picked != null) picked(id); });
+                // Once only: a quick second tap must not build the place (and its helpers) twice.
+                buttons[i] = UIFactory.Button(col, "", Theme.Card, Theme.Ink, () => { var p = picked; picked = null; if (p != null) p(id); });
                 UIFactory.FixedHeight(buttons[i], 220f);
                 var stripe = UIFactory.Panel(buttons[i].transform, "Colour", colors[i], true);
                 var srt = (RectTransform)stripe.transform;

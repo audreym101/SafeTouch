@@ -397,7 +397,15 @@ namespace SafeTouch.UI
                 micIcon.sprite = Icons.Mic;
                 micBadge.color = Theme.Muted;
                 SetStatus(T("voice.nomic", "The microphone is off. Tap NO instead."), Theme.Caution);
-                SetButtons(T("voice.tap", "Tap NO instead"), () => Finish(null), null, null);
+                // "Not now" earlier: the child (with their grown-up) can still choose to use their voice.
+                if (coach.Declined && coach.CanAskAgain)
+                    SetButtons(T("voice.tap", "Tap NO instead"), () => Finish(null), T("myno.allow", "Use my voice"), () =>
+                    {
+                        coach.AllowAskingAgain();
+                        tries = 0;
+                        StartTry();
+                    });
+                else SetButtons(T("voice.tap", "Tap NO instead"), () => Finish(null), null, null);
                 return;
             }
             if (best == null || rating.stars > best.stars || (rating.stars == best.stars && rating.Power > best.Power)) best = rating;

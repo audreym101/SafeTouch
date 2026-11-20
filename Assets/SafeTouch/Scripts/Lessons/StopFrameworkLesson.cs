@@ -106,6 +106,10 @@ namespace SafeTouch.Lessons
         /// <summary>A collected letter explains itself, then its step begins.</summary>
         void Collected(int index)
         {
+            if (!Running) return;
+            // Ages 9-11 reach this from the four answers in the room: they go now, or the guide could step on
+            // another one during the "Say NO" step and score the moment again.
+            ClearAnswers();
             MovePad(false);
             TouchHint("");
             string title = string.Format(T("review.stop.got", "{0} is for {1}!"), LetterHunt.Letters[index], LetterHunt.Meaning(index));

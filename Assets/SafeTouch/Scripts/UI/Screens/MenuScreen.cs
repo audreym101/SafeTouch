@@ -112,9 +112,10 @@ namespace SafeTouch.UI.Screens
                 t.label.text = L(t.en, t.rw);
         }
 
+        /// <summary>Named: "Keza's look" says the helper's own name, like every other screen.</summary>
         static string L(string english, string kinyarwanda)
         {
-            return Localization.Language == "rw" ? kinyarwanda : english;
+            return Localization.Named(Localization.Language == "rw" ? kinyarwanda : english);
         }
     }
 }

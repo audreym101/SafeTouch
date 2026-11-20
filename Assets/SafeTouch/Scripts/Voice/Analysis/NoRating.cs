@@ -43,9 +43,11 @@ namespace SafeTouch.Voice
 
         /// <summary>
         /// "NO power", 0 to 100: how far the NO rose above the room's noise, the number the child sees and tries to
-        /// beat. A firm voice (strongLoudnessDb) passes; louder fills the meter. 0 when nothing was heard.
+        /// beat. A firm voice (strongLoudnessDb) passes; louder fills the meter. 0 when nothing was heard, and 0
+        /// for a sound with no voice in it (a clap, a bang, a breath on the microphone): on the phone such a
+        /// noise showed "NO power 100" beside "I heard a whisper", and set the child's record to 100.
         /// </summary>
-        public int Power { get { return Heard ? PowerOf(loudnessDb) : 0; } }
+        public int Power { get { return Heard && tip != NoTip.Whisper ? PowerOf(loudnessDb) : 0; } }
 
         /// <summary>The NO power of a loudness in decibels above the room.</summary>
         public static int PowerOf(float decibels)

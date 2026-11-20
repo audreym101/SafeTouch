@@ -285,6 +285,14 @@ namespace SafeTouch.UI
             return toggle;
         }
 
+        /// <summary>What a tap on the button does while it is switched off: says why (a toast), with a soft sound.</summary>
+        public static void WhenLocked(Selectable button, Action tapped)
+        {
+            var locked = button.GetComponent<LockedTap>();
+            if (locked == null) locked = button.gameObject.AddComponent<LockedTap>();
+            locked.tapped = tapped;
+        }
+
         public static void SetButtonLabel(Button button, string label)
         {
             var t = button.GetComponentInChildren<Text>();

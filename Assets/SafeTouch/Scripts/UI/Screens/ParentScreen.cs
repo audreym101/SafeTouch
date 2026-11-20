@@ -44,6 +44,17 @@ namespace SafeTouch.UI.Screens
             list = UIFactory.ScrollList(col, Theme.Gap);
         }
 
+        /// <summary>
+        /// Leaving the grown-ups' area disarms "tap again to delete": otherwise one tap there, then a child (or
+        /// anyone) opening it later, one more tap deleted the progress, the NO recordings or the consent.
+        /// </summary>
+        public override void OnHide()
+        {
+            confirmReset = false;
+            confirmWithdraw = false;
+            confirmDeleteNos = false;
+        }
+
         public override void OnShow()
         {
             TitleText.text = Localization.T("parent.title");

@@ -69,6 +69,7 @@ namespace SafeTouch.UI.Screens
         public void StartGame(List<ReviewPair> pairs, Action<int, int> onFinished)
         {
             finished = onFinished;
+            deal++;
             first = null;
             busy = false;
             flips = 0;
@@ -172,9 +173,23 @@ namespace SafeTouch.UI.Screens
             counter.text = string.Format(Localization.T("review.memory.count", "{0} of {1} pairs found  |  {2} turns"), matchedPairs, pairCount, flips);
         }
 
+        /// <summary>
+        /// Changes with every new deal. A wait that began in an earlier game (or before the child left the
+        /// screen) checks it and does nothing, so it can't turn over cards in the new game or finish a round
+        /// the child already left.
+        /// </summary>
+        int deal;
+
+        bool StillPlaying(int ofDeal)
+        {
+            return ofDeal == deal && Root != null && Root.gameObject.activeInHierarchy;
+        }
+
         IEnumerator HideAgain(Card a, Card b)
         {
+            int ofDeal = deal;
             yield return new WaitForSeconds(1.2f);
+            if (ofDeal != deal) yield break;
             Show(a, false);
             Show(b, false);
             busy = false;
@@ -182,8 +197,17 @@ namespace SafeTouch.UI.Screens
 
         IEnumerator FinishSoon()
         {
+            int ofDeal = deal;
             yield return new WaitForSeconds(1.5f);
-            if (finished != null) finished(matchedPairs, flips);
+            if (!StillPlaying(ofDeal)) yield break;
+            var done = finished;
+            finished = null;   // once only
+            if (done != null) done(matchedPairs, flips);
+        }
+
+        public override void OnHide()
+        {
+            deal++;   // leaving the screen cancels the waits above
         }
     }
 }

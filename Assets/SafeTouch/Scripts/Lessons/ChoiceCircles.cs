@@ -106,18 +106,45 @@ namespace SafeTouch.Lessons
             foreach (var f in FindObjectsByType<ARFigure>(FindObjectsSortMode.None))
                 if (f != null && f != guide) others.Add(f.transform.position);
             float best = 180f, bestGap = -1f;
-            foreach (float centre in new[] { 180f, 140f, 220f, 100f, 260f, 0f })
+            // Behind first, then every 15 degrees either side of it. The old six sides often had someone on all of
+            // them, and the least bad one put a pad under the cousin or a sign in front of the classmate.
+            for (int k = 0; k < 24; k++)
             {
-                float gap = float.MaxValue;
-                for (int i = 0; i < n; i++)
-                {
-                    var spot = game.AR.PointAroundCharacter(Radius, centre + step * (i - (n - 1) * 0.5f));
-                    foreach (var o in others) gap = Mathf.Min(gap, Vector3.ProjectOnPlane(o - spot, Vector3.up).magnitude);
-                }
+                float centre = 180f + (k % 2 == 0 ? 1f : -1f) * 15f * ((k + 1) / 2);
+                float gap = Gap(n, step, centre, others);
                 if (gap > 0.38f) return centre;   // the first side with room wins (behind is preferred: side answers line up one behind another)
                 if (gap > bestGap) { bestGap = gap; best = centre; }
             }
             return best;
+        }
+
+        /// <summary>
+        /// How much room the answers would have on this side: the distance on the floor to the nearest person, and
+        /// less if a sign would stand between the phone and someone further away (the sign would hide them).
+        /// </summary>
+        float Gap(int n, float step, float centre, List<Vector3> others)
+        {
+            var eye = game.AR.CameraTransform != null ? game.AR.CameraTransform.position : guide.transform.position + Vector3.back * 2f;
+            float gap = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                var spot = game.AR.PointAroundCharacter(Radius, centre + step * (i - (n - 1) * 0.5f));
+                var toSpot = Vector3.ProjectOnPlane(spot - eye, Vector3.up);
+                // Nor in line with the guide: straight behind her, her body and name covered the sign's words;
+                // straight in front, the sign would hide her.
+                var toGuide = Vector3.ProjectOnPlane(guide.transform.position - eye, Vector3.up);
+                gap = Mathf.Min(gap, Mathf.Sin(Vector3.Angle(toSpot, toGuide) * Mathf.Deg2Rad) * Mathf.Min(toGuide.magnitude, toSpot.magnitude) + 0.1f);
+                foreach (var o in others)
+                {
+                    gap = Mathf.Min(gap, Vector3.ProjectOnPlane(o - spot, Vector3.up).magnitude);
+                    var toOther = Vector3.ProjectOnPlane(o - eye, Vector3.up);
+                    if (toOther.magnitude <= toSpot.magnitude) continue;   // in front of the sign: still seen
+                    // Sideways distance, at the sign, between the sign and the line of sight to the person.
+                    float side = Mathf.Sin(Vector3.Angle(toSpot, toOther) * Mathf.Deg2Rad) * toSpot.magnitude;
+                    gap = Mathf.Min(gap, side + 0.1f);
+                }
+            }
+            return gap;
         }
 
         public void Clear()

@@ -75,6 +75,24 @@ namespace SafeTouch.AR
             markers.Clear();
         }
 
+        /// <summary>
+        /// A name card turns with the body (it hangs on it), so after turning the guide around "Private parts"
+        /// floated over her back. A card whose dot is on the far side from the phone rests until it comes back.
+        /// </summary>
+        void LateUpdate()
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            var toCamera = Vector3.ProjectOnPlane(cam.transform.position - transform.position, Vector3.up).normalized;
+            foreach (var m in markers)
+            {
+                if (m == null || m.label == null) continue;
+                var outward = Vector3.ProjectOnPlane(m.transform.position - transform.position, Vector3.up);
+                bool farSide = outward.sqrMagnitude > 0.000001f && Vector3.Dot(outward.normalized, toCamera) < -0.25f;
+                if (m.label.activeSelf == farSide) m.label.SetActive(!farSide);
+            }
+        }
+
         /// <summary>Takes the names off the dots (for "Find it!", where the child names the parts).</summary>
         public void HideLabels()
         {
@@ -91,6 +109,17 @@ namespace SafeTouch.AR
             float h = Mathf.Max(BodyBounds().size.y, 0.1f);
             var side = Vector3.ProjectOnPlane(Camera.main != null ? Camera.main.transform.right : transform.right, Vector3.up).normalized;
             marker.label = ARFx.Label(marker.title, marker.transform.position + side * h * 0.32f + Vector3.up * h * 0.04f, marker.color, Mathf.Clamp(h / 0.55f, 0.8f, 2.2f));
+            // Its near edge just clear of the body, however long the words: centred at a fixed distance, a long
+            // card ("Face and hair") reached back over the guide's face.
+            var renderers = marker.label.GetComponentsInChildren<Renderer>();
+            if (renderers.Length > 0)
+            {
+                var b = renderers[0].bounds;
+                foreach (var r in renderers) b.Encapsulate(r.bounds);
+                float half = Mathf.Abs(b.extents.x * side.x) + Mathf.Abs(b.extents.z * side.z);
+                var axis = new Vector3(transform.position.x, marker.transform.position.y, transform.position.z);   // the body's middle, at the dot's height
+                marker.label.transform.position = axis + side * (h * 0.2f + half) + Vector3.up * h * 0.04f;
+            }
             marker.label.transform.SetParent(transform, true);
             if (!marker.visited)
             {

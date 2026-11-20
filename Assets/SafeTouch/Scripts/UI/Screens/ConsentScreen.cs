@@ -110,9 +110,14 @@ namespace SafeTouch.UI.Screens
             }
         }
 
-        /// <summary>The button wakes up once all four boxes are ticked.</summary>
+        /// <summary>The button wakes up once all four boxes are ticked. Tapped before that, it says so.</summary>
         void Refresh()
         {
+            UIFactory.WhenLocked(agree, () =>
+            {
+                game.Audio.PlaySFX("tryagain");
+                ui.ShowToast(Localization.T("consent.error.boxes", "Please tick all four boxes."));
+            });
             agree.interactable = guardian.isOn && terms.isOn && childUse.isOn && dataUse.isOn;
         }
 

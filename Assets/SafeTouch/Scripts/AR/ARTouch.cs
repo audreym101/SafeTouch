@@ -53,8 +53,17 @@ namespace SafeTouch.AR
     /// </summary>
     public class ARTouch : MonoBehaviour
     {
-        const float TapMaxSeconds = 0.4f;
-        const float TapMaxPixels = 22f;
+        const float TapMaxSeconds = 0.6f;   // young children press longer than adults
+        /// <summary>
+        /// How far a finger may slide and still be a tap, in millimetres. It was 22 pixels, under 1.5 mm on a
+        /// phone, so a child's tap on a person, a letter or an answer in the room often became a swipe.
+        /// </summary>
+        const float TapMaxMm = 4f;
+
+        static float TapMaxPixels
+        {
+            get { return Mathf.Max(22f, TapMaxMm / 25.4f * (Screen.dpi > 0f ? Screen.dpi : 160f)); }
+        }
 
         ARManager ar;
         static readonly List<RaycastResult> UiHits = new List<RaycastResult>();
@@ -80,6 +89,8 @@ namespace SafeTouch.AR
         float pinchStartDistance, pinchStartScale, twistStartAngle, twistStartYaw;
         ARFigure twistFigure;
         const float TwistThreshold = 12f;   // degrees the fingers turn before a pinch also turns the person
+
+        bool waitingForPosition;   // a touch began without a real position; Press runs on its first real one
 
         public bool Manipulating { get { return target != null; } }
 
@@ -108,12 +119,49 @@ namespace SafeTouch.AR
             twoFinger = false;
         }
 
+        readonly List<ETouch> touches = new List<ETouch>();
+        int lastRawCount;
+
+        /// <summary>
+        /// The touches that are really fingers on the glass. On the Galaxy A70 a touch could stay in the list after
+        /// the finger had gone (no position, or never moving): the next tap then counted as a second finger and
+        /// was thrown away, so taps within a few seconds of the last one did nothing, and a "pinch" once turned
+        /// and grew the guide by itself. A ghost is left out; a real second finger is down at about the same time
+        /// as the first, or moves.
+        /// </summary>
+        void CollectTouches()
+        {
+            var all = ETouch.activeTouches;
+            touches.Clear();
+            double newest = double.MinValue;
+            foreach (var t in all) newest = Math.Max(newest, t.startTime);
+            foreach (var t in all)
+            {
+                if (all.Count > 1)
+                {
+                    if (!OnScreen(t.screenPosition)) continue;
+                    bool stillSinceStart = (t.screenPosition - t.startScreenPosition).magnitude <= TapMaxPixels;
+                    if (stillSinceStart && newest - t.startTime > GhostSeconds) continue;
+                }
+                touches.Add(t);
+            }
+            if (all.Count != lastRawCount)
+            {
+                if (all.Count > 1 && touches.Count < all.Count)
+                    Debug.Log("[SafeTouch] Touch: left out " + (all.Count - touches.Count) + " of " + all.Count + " touches that are not fingers");
+                lastRawCount = all.Count;
+            }
+        }
+
+        const double GhostSeconds = 0.8;
+
         void Update()
         {
-            var touches = ETouch.activeTouches;
+            CollectTouches();
             if (touches.Count >= 2)
             {
-                TwoFingers(touches[0].screenPosition, touches[1].screenPosition);
+                if (OnScreen(touches[0].screenPosition) && OnScreen(touches[1].screenPosition))
+                    TwoFingers(touches[0].screenPosition, touches[1].screenPosition);
                 return;
             }
             if (twoFinger)
@@ -125,11 +173,37 @@ namespace SafeTouch.AR
             if (touches.Count == 1)
             {
                 var t = touches[0];
-                if (t.phase == UnityEngine.InputSystem.TouchPhase.Began) Press(t.screenPosition);
-                else if (t.phase == UnityEngine.InputSystem.TouchPhase.Ended || t.phase == UnityEngine.InputSystem.TouchPhase.Canceled) Release(t.screenPosition);
-                else Hold(t.screenPosition);
+                var p = t.screenPosition;
+                bool ending = t.phase == UnityEngine.InputSystem.TouchPhase.Ended || t.phase == UnityEngine.InputSystem.TouchPhase.Canceled;
+                // How long the finger was really down, from the touch's own times. Frame times made a quick tap look
+                // long when the app was busy (a new card, the voice starting): taps just after an answer were lost.
+                float heldFor = (float)(t.time - t.startTime);
+                if (ending && !pressing && !waitingForPosition && OnScreen(p))
+                {
+                    // Down and up in the same frame: the press was never seen. It is still a tap.
+                    Press(p);
+                    Release(p, heldFor);
+                    return;
+                }
+                if (t.phase == UnityEngine.InputSystem.TouchPhase.Began)
+                {
+                    // Some phones, the Device Simulator and Unity Remote report (inf, -inf) on a touch's first
+                    // frame. Wait for the first real position instead of casting a ray from nowhere.
+                    if (OnScreen(p)) { waitingForPosition = false; Press(p); }
+                    else waitingForPosition = true;
+                }
+                else if (waitingForPosition)
+                {
+                    if (!OnScreen(p)) { if (ending) waitingForPosition = false; return; }
+                    waitingForPosition = false;
+                    Press(p);
+                    if (ending) Release(p, heldFor);
+                }
+                else if (ending) Release(OnScreen(p) ? p : lastPosition, heldFor);
+                else if (OnScreen(p)) Hold(p);
                 return;
             }
+            waitingForPosition = false;
             if (touches.Count == 0 && pressing && Touchscreen.current != null && Mouse.current == null) Release(lastPosition);
             MouseInput();
         }
@@ -140,6 +214,7 @@ namespace SafeTouch.AR
             var mouse = Mouse.current;
             if (mouse == null) return;
             var position = mouse.position.ReadValue();
+            if (!OnScreen(position)) return;
             if (mouse.leftButton.wasPressedThisFrame) Press(position);
             else if (mouse.leftButton.wasReleasedThisFrame) Release(position);
             else if (mouse.leftButton.isPressed) Hold(position);
@@ -207,7 +282,8 @@ namespace SafeTouch.AR
             lastPosition = position;
         }
 
-        void Release(Vector2 position)
+        /// <summary>heldFor: how long the finger was down, when the touch says so; otherwise frame time is used.</summary>
+        void Release(Vector2 position, float heldFor = -1f)
         {
             if (!pressing) return;
             pressing = false;
@@ -219,7 +295,7 @@ namespace SafeTouch.AR
                 dragFigure = null;
                 return;
             }
-            bool quick = Time.unscaledTime - pressTime <= TapMaxSeconds;
+            bool quick = (heldFor >= 0f ? heldFor : Time.unscaledTime - pressTime) <= TapMaxSeconds;
             if (!moved && quick)
             {
                 var tap = Cast(position);
@@ -305,7 +381,7 @@ namespace SafeTouch.AR
         {
             var tap = new ARTap { screen = position };
             var cam = Cam;
-            if (cam == null) return tap;
+            if (cam == null || !OnScreen(position)) { tap.hits = new RaycastHit[0]; return tap; }
             var ray = cam.ScreenPointToRay(position);
             tap.hits = Physics.RaycastAll(ray, 20f);
             Array.Sort(tap.hits, (x, y) => x.distance.CompareTo(y.distance));
@@ -318,13 +394,22 @@ namespace SafeTouch.AR
         {
             point = Vector3.zero;
             var cam = Cam;
-            if (cam == null || ar == null || ar.Character == null) return false;
+            if (cam == null || ar == null || ar.Character == null || !OnScreen(position)) return false;
             var plane = new Plane(Vector3.up, ar.Character.transform.position);
             var ray = cam.ScreenPointToRay(position);
             float enter;
             if (!plane.Raycast(ray, out enter) || enter > 15f) return false;
             point = ray.GetPoint(enter);
             return true;
+        }
+
+        /// <summary>
+        /// True for a real screen point. A touch can report infinity or NaN before the phone knows where the
+        /// finger is, and a camera ray from there logs "Screen position out of view frustum".
+        /// </summary>
+        static bool OnScreen(Vector2 p)
+        {
+            return !float.IsNaN(p.x) && !float.IsNaN(p.y) && !float.IsInfinity(p.x) && !float.IsInfinity(p.y);
         }
 
         /// <summary>True when the point is on one of the app's buttons or cards, which keep the touch.</summary>

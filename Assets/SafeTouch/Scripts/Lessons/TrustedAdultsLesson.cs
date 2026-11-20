@@ -156,9 +156,15 @@ namespace SafeTouch.Lessons
         /// <summary>True when one of the invited helpers is from outside the family (school or the community).</summary>
         bool HasOutsider { get { return invited.Any(f => people[f].category != "home"); } }
 
+        /// <summary>"1 helper around Keza", "3 helpers around Keza".</summary>
+        void HelpersHeader(int count)
+        {
+            Header(string.Format(count == 1 ? T("adults.step.one", "{0} helper around Keza") : T("adults.step", "{0} helpers around Keza"), count));
+        }
+
         void RefreshPicking()
         {
-            Header(string.Format(T("adults.step", "{0} helpers around Keza"), invited.Count));
+            HelpersHeader(invited.Count);
             bool ready = Older ? invited.Count >= NetworkMinimum && HasOutsider : invited.Count >= AdultsScreen.Minimum;
             var options = ready
                 ? new[] { new PromptOption(T("adults.pick.done", "Done!"), Theme.Safe, PlaceAdults) }
@@ -207,7 +213,7 @@ namespace SafeTouch.Lessons
             picking = false;
             var chosen = invited.Select(f => people[f]).ToList();
             game.Progress.SetTrustedAdults(chosen.Select(a => a.adultId));
-            Header(string.Format(T("adults.step", "{0} helpers around Keza"), chosen.Count));
+            HelpersHeader(chosen.Count);
 
             // The others leave the room; the helping hand stays around the guide.
             foreach (var pair in people)

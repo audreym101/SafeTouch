@@ -174,6 +174,7 @@ namespace SafeTouch.Lessons
                     AddModelProp("dog", 0.75f, -150f);   // the family dog, near Mum or Dad
                     break;
             }
+            chaseHome = keza.transform.position;
             placeHelpers.Add(Spawn(names[0], colors[0], 0.8f, -115f, place == "home" ? "parent" : null));
             placeHelpers.Add(Spawn(names[1], colors[1], 0.8f, -50f));
             // The child moves Keza to a helper, not the helper to Keza.
@@ -244,8 +245,39 @@ namespace SafeTouch.Lessons
             }
         }
 
+        /// <summary>Where Keza stands when a chase starts: the middle, away from the helpers.</summary>
+        Vector3 chaseHome;
+
+        /// <summary>
+        /// Keza first walks back to the middle. A chase won by reaching a helper left her beside them, and the
+        /// next chase was then "won" at once, in 0 seconds, before anyone had moved.
+        /// </summary>
         void RunChase()
         {
+            if (!Running) return;
+            if (chaser != null) Destroy(chaser.gameObject);
+            chaser = null;
+            chasing = false;
+            if (Vector3.ProjectOnPlane(keza.transform.position - chaseHome, Vector3.up).magnitude > 0.05f)
+            {
+                Header(string.Format(T("review.chase.step", "Chase {0} of 3"), chaseIndex + 1));
+                // Start! also works if the child drags Keza meanwhile (a drag stops the walk, and its "arrived").
+                Prompt(T("review.chase.ready", "Get ready!"), PlaceLine,
+                    new PromptOption(T("game.start", "Start!"), Theme.Primary, () =>
+                    {
+                        keza.Stop();
+                        keza.transform.position = chaseHome;
+                        BeginChase();
+                    }));
+                keza.WalkTo(chaseHome, () => { if (Running) BeginChase(); });
+                return;
+            }
+            BeginChase();
+        }
+
+        void BeginChase()
+        {
+            if (!Running || chasing) return;
             if (chaser != null) Destroy(chaser.gameObject);
             chaser = game.AR.SpawnFigure(ChaserName, new Color(0.55f, 0.6f, 0.68f), 1.5f, ChaseAngles[chaseIndex]);
             game.AR.SetMovable(chaser, false);   // the child can't simply drag the person away

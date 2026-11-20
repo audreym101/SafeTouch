@@ -48,6 +48,20 @@ namespace SafeTouch.UI
         /// <summary>Called when another screen takes this one's place (e.g. to close the microphone).</summary>
         public virtual void OnHide() { }
 
+        System.Action backAction;
+
+        /// <summary>
+        /// The phone's back button: exactly what this screen's own back arrow does (which may tidy up first,
+        /// e.g. the parent's login is not skipped). False when the screen has no way back (the splash screen,
+        /// the certificate), and then nothing happens.
+        /// </summary>
+        public bool GoBack()
+        {
+            if (backAction == null) return false;
+            backAction();
+            return true;
+        }
+
         /// <summary>
         /// A padded column filling the screen, with an exit / back button at
         /// the top so every screen has an easy way out (NFR6).
@@ -58,6 +72,7 @@ namespace SafeTouch.UI
             UIFactory.Stretch(col);
             UIFactory.Column(col, Theme.Gap, (int)Theme.Gutter);
 
+            backAction = onBack;
             if (onBack != null || title != null)
             {
                 var bar = UIFactory.Row(col, "Top bar", Theme.Gap, Theme.TouchTarget);

@@ -127,6 +127,7 @@ namespace SafeTouch.Tests
             var r = RateTry(Signals.Noise(0.5f, 0.3f, 11));
             Assert.AreEqual(NoTip.Whisper, r.tip);
             Assert.AreEqual(1, r.stars);
+            Assert.AreEqual(0, r.Power, "a loud sound with no voice (a clap, a breath) is not a NO: no power, no record");
         }
 
         [Test]

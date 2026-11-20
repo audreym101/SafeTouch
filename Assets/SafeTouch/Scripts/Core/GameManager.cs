@@ -146,23 +146,38 @@ namespace SafeTouch.Core
             return consent.Record.verified ? "splash" : "verify";
         }
 
+        // Android back button (NFR6): does what the screen's own back arrow does. A lesson goes back to the
+        // lesson map; an open question card (e.g. "Can Keza hear your NO?") closes like "Not now".
+        // It used to follow its own map, which could differ from the arrow: from the parent's login, "Change
+        // email" then back went straight to the child menu, skipping the login.
+        // An action, not escapeKey.wasPressedThisFrame: the back gesture sends the key's down and up together,
+        // so both land in one frame and the key never looked pressed; the first press was often lost.
+        InputAction backKey;
+        bool backPressed;
+
+        void OnEnable()
+        {
+            backKey = new InputAction("Back", InputActionType.Button, "<Keyboard>/escape");
+            backKey.performed += _ => backPressed = true;
+            backKey.Enable();
+        }
+
+        void OnDisable()
+        {
+            if (backKey == null) return;
+            backKey.Disable();
+            backKey.Dispose();
+            backKey = null;
+        }
+
         void Update()
         {
-            // Android back button: leave the lesson and go home (NFR6).
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-            {
-                var at = uiManager.ActiveMenu;
-                if (at == "menu" || at == "splash" || at == "login" || at == "consent" || at == "verify") uiManager.ShowMenu("splash");
-                else if (at == "home") uiManager.ShowMenu("menu");
-                else if (System.Array.IndexOf(LessonScreens, at) >= 0) ReturnToMenu();
-                else uiManager.ShowMenu(uiManager.CameFrom("menu", "home"));   // badges, settings, about...: back where the child came from
-            }
+            if (!backPressed) return;
+            backPressed = false;
+            uiManager.Back();
         }
 
         bool started;
-
-        /// <summary>Screens that belong to a lesson: the back key leaves the lesson for the lesson map.</summary>
-        static readonly string[] LessonScreens = { "lesson", "memory", "certificate", "places", "adults" };
 
         /// <summary>A quick look at another app (email, the phone app, the lock screen) is not opening SafeTouch again.</summary>
         const double LoginGraceMinutes = 5;
@@ -184,7 +199,7 @@ namespace SafeTouch.Core
             // Back within a few minutes (the phone app, an email, the screen went off): carry on where they were.
             if ((System.DateTime.UtcNow - pausedAt).TotalMinutes < LoginGraceMinutes) return;
             consent.LogOut();
-            EndActiveLesson();
+            StopLessonAndSound();
             uiManager.ShowMenu(FirstScreen());
         }
 
@@ -270,12 +285,18 @@ namespace SafeTouch.Core
         /// <summary>Leaves any lesson and returns to the lesson map. Progress is kept.</summary>
         public void ReturnToMenu()
         {
+            StopLessonAndSound();
+            uiManager.ShowMenu("home");
+        }
+
+        /// <summary>Ends any lesson and stops its sounds, the microphone and reading aloud.</summary>
+        void StopLessonAndSound()
+        {
             EndActiveLesson();
             audioManager.StopAll();
             if (voiceCoach != null) voiceCoach.Stop();
             if (readAloud != null) readAloud.Stop();
             currentLevel = 0;
-            uiManager.ShowMenu("home");
         }
 
         // ---- Other actions used by the screens ----
@@ -379,9 +400,8 @@ namespace SafeTouch.Core
 
         public void ResetProgress()
         {
-            EndActiveLesson();
+            StopLessonAndSound();
             arManager.ResetPlacement();
-            if (voiceCoach != null) voiceCoach.Stop();
             noRecorder.DeleteAll();   // the NO recordings go with the rest of the child's progress
             progressManager.ResetAll();
             LoadProgress();

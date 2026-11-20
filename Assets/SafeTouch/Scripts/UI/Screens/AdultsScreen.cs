@@ -132,6 +132,12 @@ namespace SafeTouch.UI.Screens
             counter.gameObject.SetActive(!unsafeMode);
             counter.text = string.Format(Localization.T("adults.counter"), count, HelpingHand);
             confirm.interactable = count >= (unsafeMode ? 1 : Minimum);
+            // Tapped too early: the counter ("2 of 3 picked") says how many more.
+            UIFactory.WhenLocked(confirm, () =>
+            {
+                game.Audio.PlaySFX("tryagain");
+                ui.ShowToast(unsafeMode ? Localization.T("adults.pickone", "Pick one first.") : counter.text);
+            });
         }
     }
 }

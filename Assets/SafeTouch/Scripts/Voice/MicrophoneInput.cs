@@ -6,6 +6,15 @@ using UnityEngine.Android;
 
 namespace SafeTouch.Voice
 {
+    /// <summary>Android's answer to the microphone question.</summary>
+    public enum MicrophoneAnswer
+    {
+        Granted,
+        Denied,      // "Don't allow": Android may ask again next time
+        Blocked,     // "Don't allow" for good: only the phone's settings can allow it now
+        Dismissed    // the question was closed without an answer (tapped away, or the app was left)
+    }
+
     /// <summary>
     /// Opens the phone's microphone only while a lesson is listening for the
     /// child's "NO" and hands the samples to the analyser. Audio lives in a
@@ -25,10 +34,25 @@ namespace SafeTouch.Voice
         /// <summary>Remembers that Android was told "Don't ask again": only the phone's settings can allow it now.</summary>
         const string BlockedKey = "safetouch.mic.blocked";
 
+        /// <summary>
+        /// No sound for this long after opening means the microphone did not really start. That happens on
+        /// some Android phones when it is opened straight after the permission question, and after the app
+        /// was in the background: it is closed and opened again.
+        /// </summary>
+        const float SilentStartSeconds = 1f;
+        const int MaxRestarts = 3;
+
         AudioClip loop;
         string device;
         int readPosition;
         readonly float[] block = new float[Block];
+        bool capturing;          // asked to capture (stays true while the app is in the background)
+        float startedAt;
+        bool soundArrived;
+        int restarts;
+
+        /// <summary>Raised when the microphone was open but can't be opened again (e.g. its permission was taken away).</summary>
+        public event Action Lost;
 
         /// <summary>Raised with new samples (buffer, count) on the main thread. The buffer is reused.</summary>
         public event Action<float[], int> SamplesReady;
@@ -76,30 +100,52 @@ namespace SafeTouch.Voice
         /// Asks Android for the microphone the first time a lesson needs it.
         /// If the answer is no, the lessons keep their tap buttons instead.
         /// </summary>
-        public static void RequestPermission(Action<bool> answered)
+        public static void RequestPermission(Action<MicrophoneAnswer> answered)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (Permission.HasUserAuthorizedPermission(Permission.Microphone)) { answered(true); return; }
+            if (Permission.HasUserAuthorizedPermission(Permission.Microphone)) { answered(MicrophoneAnswer.Granted); return; }
             var callbacks = new PermissionCallbacks();
             callbacks.PermissionGranted += _ =>
             {
                 Core.AppSession.PermissionAnswered();
                 PlayerPrefs.DeleteKey(BlockedKey);
-                answered(true);
+                Log("the microphone was allowed");
+                answered(MicrophoneAnswer.Granted);
             };
-            callbacks.PermissionDenied += _ => { Core.AppSession.PermissionAnswered(); answered(false); };
+            callbacks.PermissionDenied += _ =>
+            {
+                Core.AppSession.PermissionAnswered();
+                Log("the microphone was not allowed");
+                answered(MicrophoneAnswer.Denied);
+            };
             callbacks.PermissionDeniedAndDontAskAgain += _ =>
             {
                 Core.AppSession.PermissionAnswered();
                 PlayerPrefs.SetInt(BlockedKey, 1);
                 PlayerPrefs.Save();
-                answered(false);
+                Log("the microphone was not allowed, and Android won't ask again");
+                answered(MicrophoneAnswer.Blocked);
+            };
+            // Unity 6: the question was closed without Allow or Don't allow. Without this, the lesson
+            // waited for an answer that never came and the voice card stayed on "Get ready...".
+            callbacks.PermissionRequestDismissed += _ =>
+            {
+                Core.AppSession.PermissionAnswered();
+                Log("the microphone question was closed without an answer");
+                answered(MicrophoneAnswer.Dismissed);
             };
             Core.AppSession.PermissionAsked();   // the question pauses the app: that is not the parent leaving
+            Log("asking Android for the microphone");
             Permission.RequestUserPermission(Permission.Microphone, callbacks);
 #else
-            answered(HasDevice);
+            answered(HasDevice ? MicrophoneAnswer.Granted : MicrophoneAnswer.Denied);
 #endif
+        }
+
+        /// <summary>A line in the log (logcat on the phone, filter "SafeTouch"), so a microphone problem can be traced.</summary>
+        public static void Log(string message)
+        {
+            Debug.Log("[SafeTouch] Voice: " + message);
         }
 
         /// <summary>Opens this app's page in the phone's settings, where a grown-up can allow the microphone.</summary>
@@ -130,29 +176,57 @@ namespace SafeTouch.Voice
         public bool StartCapture()
         {
             if (IsCapturing) return true;
-            if (!HasDevice) return false;
-            device = Microphone.devices[0];
+            restarts = 0;
+            capturing = Open();
+            return capturing;
+        }
+
+        bool Open()
+        {
+            if (!HasDevice) { Log("no microphone on this phone"); return false; }
+            // On Android the list can still be empty just after the permission was given: null is the phone's own microphone.
+            var devices = Microphone.devices;
+            device = devices.Length > 0 ? devices[0] : null;
 
             int min, max;
             Microphone.GetDeviceCaps(device, out min, out max);
             SampleRate = min == 0 && max == 0 ? PreferredRate : Mathf.Clamp(PreferredRate, min, max);
 
             loop = Microphone.Start(device, true, 1, SampleRate);
-            if (loop == null) return false;
+            if (loop == null)
+            {
+                Log("the microphone could not be opened (" + (device ?? "default") + ")");
+                return false;
+            }
             SampleRate = loop.frequency;
             readPosition = 0;
+            startedAt = Time.unscaledTime;
+            soundArrived = false;
+            Log("listening on " + (device ?? "the default microphone") + " at " + SampleRate + " Hz");
             return true;
+        }
+
+        void Close()
+        {
+            if (loop == null) return;
+            Microphone.End(device);
+            Destroy(loop);
+            loop = null;
         }
 
         /// <summary>Reads whatever the microphone wrote since last frame, in fixed blocks.</summary>
         void Update()
         {
-            if (!IsCapturing) return;
+            if (!capturing) return;
+            if (!IsCapturing) { Reopen("the microphone stopped"); return; }
             int writePosition = Microphone.GetPosition(device);
             if (writePosition < 0) return;
             int available = writePosition - readPosition;
             if (available < 0) available += loop.samples;
-            while (available >= Block)
+            if (available > 0) soundArrived = true;
+            else if (!soundArrived && Time.unscaledTime - startedAt > SilentStartSeconds) { Reopen("no sound from the microphone"); return; }
+            // A listener can stop the microphone while it hears a block (the NO was heard): loop is then gone.
+            while (available >= Block && loop != null)
             {
                 loop.GetData(block, readPosition);
                 readPosition = (readPosition + Block) % loop.samples;
@@ -161,13 +235,26 @@ namespace SafeTouch.Voice
             }
         }
 
+        /// <summary>Closes and opens the microphone again, a few times at most; then gives up and says so.</summary>
+        void Reopen(string why)
+        {
+            Close();
+            if (restarts < MaxRestarts)
+            {
+                restarts++;
+                Log(why + ": opening it again (" + restarts + ")");
+                if (Open()) return;
+            }
+            Log(why + ": giving up");
+            capturing = false;
+            if (Lost != null) Lost();
+        }
+
         /// <summary>Closes the microphone; the phone's recording indicator goes off.</summary>
         public void StopCapture()
         {
-            if (loop == null) return;
-            Microphone.End(device);
-            Destroy(loop);
-            loop = null;
+            capturing = false;
+            Close();
         }
 
         void OnDisable()
@@ -175,9 +262,16 @@ namespace SafeTouch.Voice
             StopCapture();
         }
 
+        /// <summary>
+        /// The microphone is closed while the app is in the background, and opened again when the child comes
+        /// back to a lesson that is still listening.
+        /// </summary>
         void OnApplicationPause(bool paused)
         {
-            if (paused) StopCapture();
+            if (!capturing) return;
+            if (paused) { Close(); return; }
+            restarts = 0;
+            if (!Open()) Reopen("the microphone could not be opened again");
         }
     }
 }

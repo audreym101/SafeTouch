@@ -97,6 +97,14 @@
       "value": "{0} of {1} helpers chosen"
     },
     {
+      "key": "adults.pickone",
+      "value": "Pick one first."
+    },
+    {
+      "key": "review.chase.ready",
+      "value": "Get ready!"
+    },
+    {
       "key": "adults.place",
       "value": "Put them around Keza"
     },

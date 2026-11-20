@@ -54,6 +54,7 @@ namespace SafeTouch.Lessons
         /// </summary>
         protected void ChooseInRoom(string heading, string body, params PromptOption[] options)
         {
+            if (!Running) return;   // a walk that ends after the child left must not put answers in the room
             ClearChoice();
             if (choice == null) choice = gameObject.AddComponent<ChoiceCircles>();
             choice.enabled = true;
@@ -133,19 +134,32 @@ namespace SafeTouch.Lessons
         /// <summary>A card with words (and buttons, if any). Any answer circles in the room are taken away.</summary>
         protected void Prompt(string heading, string body, params PromptOption[] options)
         {
+            if (!Running) return;
             ClearChoice();
             game.UI.Lesson.ShowPrompt(heading, body, options);
         }
 
         /// <summary>
+        /// The question is answered: its buttons and its answers in the room go, so a second tap (or walking the
+        /// guide onto another answer while the next person walks up) can't score twice or start the next step twice.
+        /// </summary>
+        protected void ClearAnswers()
+        {
+            ClearChoice();
+            game.UI.Lesson.ClearAnswers();
+        }
+
+        /// <summary>
         /// Asks the child to say NO out loud and coaches how it sounded
         /// (loud, steady pitch, short). Without a microphone, or with voice
-        /// switched off by a parent, it shows a NO button instead. done gets
-        /// the best try, or null when the child tapped.
+        /// switched off by a parent, it shows a NO button instead. After "Not
+        /// now" on the microphone card, the voice card still opens: it says the
+        /// microphone is off and offers the NO button or "Use my voice".
+        /// done gets the best try, or null when the child tapped.
         /// </summary>
         protected void SayNo(string heading, string body, string buttonLabel, Action<NoRating> done)
         {
-            if (game.Voice != null && game.Voice.Available)
+            if (game.Voice != null && (game.Voice.Available || game.Voice.CanAskAgain))
             {
                 game.UI.Lesson.ShowVoice(heading, body, game.Voice, rating =>
                 {
@@ -225,11 +239,18 @@ namespace SafeTouch.Lessons
             game.AR.ClearMovable();
         }
 
+        /// <summary>
+        /// "That's right!" or "Let's think again", then next. With a next step the question is over and its
+        /// answers are taken away; with none (null) the child tries the same question again.
+        /// </summary>
         protected void Feedback(bool correct, string message, Action next)
         {
+            if (!Running) return;   // e.g. Keza finished walking to a helper after the child left the lesson
+            if (next != null) ClearAnswers();
             game.UI.ShowFeedback(
                 correct ? T("feedback.correct", "That's right!") : T("feedback.tryagain", "Let's think again"),
-                message, correct ? FeedbackTone.Correct : FeedbackTone.TryAgain, next);
+                message, correct ? FeedbackTone.Correct : FeedbackTone.TryAgain,
+                next == null ? (Action)null : () => { if (Running) next(); });
             if (correct && keza != null) keza.Bounce();
         }
 

@@ -445,6 +445,15 @@ namespace SafeTouch.UI.Screens
             }
         }
 
+        /// <summary>Takes the answer buttons away and keeps the question's words.</summary>
+        public void ClearAnswers()
+        {
+            UIFactory.Clear(answers);
+            optionButtons.Clear();
+            optionLabels.Clear();
+            ShowCard(!voice.Visible);
+        }
+
         /// <summary>
         /// One answer: a big solid button in its colour, with its letter in a white circle when there is a choice.
         /// Three side by side (narrow) get a smaller letter, so their words keep their size.

@@ -102,8 +102,9 @@ namespace SafeTouch.Lessons
                 ring.transform.position = spot + Vector3.up * 0.006f;
                 ring.transform.SetParent(basket.transform, true);
                 FxAnimator.Pulse(ring);
-                // The middle colour's word stands higher, so the three words never touch.
-                var label = ARFx.Label(names[i], spot + Vector3.up * (i == 1 ? 0.34f : 0.2f), colors[i], 0.9f);
+                // The middle colour is straight behind the guide: its word stands above her head (at 0.34 her head
+                // hid "Uncomfortable"), which also keeps the three words apart.
+                var label = ARFx.Label(names[i], spot + Vector3.up * (i == 1 ? 0.66f : 0.2f), colors[i], 0.9f);
                 label.transform.SetParent(basket.transform, true);
                 if (game.AR.AnchorRoot != null) basket.transform.SetParent(game.AR.AnchorRoot, true);
                 baskets.Add(basket);
@@ -180,6 +181,13 @@ namespace SafeTouch.Lessons
         void AskQuestion(Data.Scenario s)
         {
             if (answering) return;
+            // Some stories end with the guide standing where a colour is (the tickling story left her on
+            // "Uncomfortable"), so the question opened with an answer already half chosen. She walks home first.
+            if (BasketAt(keza.transform.position, BasketSize * 0.75f) >= 0)
+            {
+                keza.WalkTo(home, () => { if (Running) AskQuestion(s); });
+                return;
+            }
             SetBaskets(true);
             TouchHint(T("scenario.touch.step", "Move {0} onto a colour."));
 
@@ -263,6 +271,9 @@ namespace SafeTouch.Lessons
             TouchHint(line + "  " + T("scenario.stay", "Stay to choose it."));
             // Above the guide's head and name, where the guide can't cover it.
             picked = ARFx.Label(line, basketSpots[i] + Vector3.up * 0.88f, basketColors[i], 1.1f);
+            // The card's title floats at the same height over the guide's home: "You picked: Uncomfortable" was
+            // drawn over "Too much tickling". The title rests while the pick is shown (the card at the top has it).
+            if (card != null) card.SetActive(false);
             fillRing = ARFx.FloorQuad("Choosing", ARFx.Ring, Color.white, BasketSize * 0.3f);
             fillRing.transform.position = basketSpots[i] + Vector3.up * 0.008f;
             if (game.Reader != null) game.Reader.SpeakIfAuto(line);
@@ -273,12 +284,14 @@ namespace SafeTouch.Lessons
             if (picked != null) Destroy(picked);
             if (fillRing != null) Destroy(fillRing);
             picked = fillRing = null;
+            if (card != null) card.SetActive(true);
         }
 
         void Answer(string letter)
         {
             if (!answering) return;
             answering = false;
+            if (card != null) card.SetActive(true);   // it flies into the chosen colour
             var s = game.Scenarios.Current;
             bool right = game.Scenarios.CheckAnswer(letter);
             if (right) correct++;
@@ -419,7 +432,7 @@ namespace SafeTouch.Lessons
             }
             string note = safe
                 ? T("feel.safe.think", "Here {0} likes it and feels safe. But if a touch ever feels wrong, that feeling matters.")
-                : T("feel.unsafe.think", "Some tricks feel nice at first, like sweets or a present. But deep inside, {0} has an uh-oh feeling. Listen to it!");
+                : T("feel.unsafe.think", "Even when it starts as fun, a game or a treat, deep inside {0} has an uh-oh feeling. Listen to it!");
             Feedback(false, string.Format(note, GuideName), () => AskFeeling(s));
         }
 
@@ -437,7 +450,7 @@ namespace SafeTouch.Lessons
                 if (!Running) return;
                 ChooseInRoom(string.Format(act.question, GuideName), s.title, Shuffle(
                     new PromptOption(act.right, Theme.Safe, () => ActRight(act)),
-                    new PromptOption(act.wrong, Theme.Caution, () => Feedback(false, act.wrongNote, () => { }))));
+                    new PromptOption(act.wrong, Theme.Caution, () => Feedback(false, act.wrongNote, null))));   // null: the same two answers stay to try again
             });
         }
 

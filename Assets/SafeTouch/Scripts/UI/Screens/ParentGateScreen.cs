@@ -58,6 +58,16 @@ namespace SafeTouch.UI.Screens
             }
         }
 
+        /// <summary>
+        /// Left another way (the app went to the background and logged out): forget where it was going, so the
+        /// next check does not open "Contact us" or "change email" in place of the grown-ups' area.
+        /// </summary>
+        public override void OnHide()
+        {
+            then = "parent";
+            back = "home";
+        }
+
         void Answer(int index)
         {
             Leave(index == correct);

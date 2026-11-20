@@ -63,6 +63,13 @@ namespace SafeTouch.UI.Screens
                 var card = new Card { info = info };
                 card.button = UIFactory.Button(list, "", Theme.Card, Theme.Ink, () => game.StartLesson(lesson.level));
                 UIFactory.Remove(card.button.GetComponentInChildren<Text>().gameObject);
+                // A locked lesson says which one to finish first, instead of ignoring the tap.
+                UIFactory.WhenLocked(card.button, () =>
+                {
+                    game.Audio.PlaySFX("tryagain");
+                    int before = lesson == LessonInfo.Game ? ProgressManager.GameUnlockedBy : lesson.level - 1;
+                    ui.ShowToast(string.Format(Localization.T("status.locked", "Finish lesson {0} first"), before));
+                });
 
                 // The card is as tall as its words need, and at least 176 units.
                 var size = card.button.GetComponent<LayoutElement>();
@@ -99,7 +106,7 @@ namespace SafeTouch.UI.Screens
             var row = UIFactory.Row(col, "Secondary", Theme.Gap, Theme.TouchTarget);
             badges = UIFactory.Button(row.transform, "My badges", Theme.Sun, Theme.Ink, () => ui.ShowMenu("badges"));
             look = UIFactory.Button(row.transform, "Keza's look", Theme.Card, Theme.Ink, () => ui.ShowMenu("look"));
-            grownUps = UIFactory.Button(row.transform, "Grown-ups", Theme.Card, Theme.Ink, () => ui.ShowMenu("parentGate"));
+            grownUps = UIFactory.Button(row.transform, "Grown-ups", Theme.Card, Theme.Ink, () => ParentGateScreen.Open(ui, "parent", "home"));
         }
 
         void ShowPath(string age)
@@ -126,14 +133,14 @@ namespace SafeTouch.UI.Screens
             string note;
             if (onYoung)
             {
-                note = string.Format(L("Explorer path: {0} of {1} lessons done. Four steps in each lesson, seven scenario cards and a friendly helper.",
-                                       "Inzira y'Umuvumbuzi: amasomo {0} kuri {1} arangiye. Intambwe enye muri buri somo, amakarita arindwi n'umufasha w'inshuti."), done, Data.Progress.PathLessons);
+                note = string.Format(L("Explorer path: {0} of {1} lessons done. Four steps in each lesson, nine scenario cards and a friendly helper.",
+                                       "Inzira y'Umuvumbuzi: amasomo {0} kuri {1} arangiye. Intambwe enye muri buri somo, amakarita icyenda n'umufasha w'inshuti."), done, Data.Progress.PathLessons);
                 if (!olderOpen) note += " " + L("Guardian: a grown-up confirms the age first.", "Umurinzi: umuntu mukuru abanza kwemeza imyaka.");
             }
             else
             {
-                note = string.Format(L("Guardian path: {0} of {1} lessons done. Five steps in lesson 1 (the bubble online), thirteen scenario cards, \"Think deeper\" notes and a faster chase.",
-                                       "Inzira y'Umurinzi: amasomo {0} kuri {1} arangiye. Intambwe eshanu mu isomo rya 1 (akabuga kuri interineti), amakarita cumi n'atatu, ibisobanuro byimbitse n'umukino wihuta."), done, Data.Progress.PathLessons);
+                note = string.Format(L("Guardian path: {0} of {1} lessons done. Five steps in lesson 1 (the bubble online), ten scenario cards, \"Think deeper\" notes and a faster chase.",
+                                       "Inzira y'Umurinzi: amasomo {0} kuri {1} arangiye. Intambwe eshanu mu isomo rya 1 (akabuga kuri interineti), amakarita icumi, ibisobanuro byimbitse n'umukino wihuta."), done, Data.Progress.PathLessons);
             }
             pathNote.text = note;
         }
