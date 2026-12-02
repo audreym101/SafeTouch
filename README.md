@@ -237,7 +237,7 @@ The live API runs on Render from branch `audrey`; [docs/mongodb.md](docs/mongodb
 - Cartoons, icons, floor zones and effects are drawn in code, with no large textures.
 - Music and sound effects are made in code on a background thread at start-up, so there are no audio files.
 - One scene, and every screen is built once at start and then reused.
-- The installed APK is about 400 MB, most of it the 3D models and scenery.
+- The APK download is 54 MB; once installed, the app takes about 400 MB on the phone, most of it the 3D models and scenery.
 
 **Software environments checked**
 
@@ -253,7 +253,8 @@ The live API runs on Render from branch `audrey`; [docs/mongodb.md](docs/mongodb
 
 | Measure | Result | How it was measured |
 |---|---|---|
-| Install size (APK) | About 400 MB | On the phone |
+| APK download size | 54 MB (47 MB zipped) | File size of the build |
+| Installed size | About 400 MB | Android Settings › Apps › SafeTouch, on the phone |
 | Battery use during a full test session | 3% (about 135 mAh of 4,500 mAh) | On the phone |
 | Frame rate | Mostly under 16 ms per frame (about 60 FPS), with short spikes up to about 33 ms (30 FPS) | Unity Profiler in the Editor |
 | Memory (total PSS) | About 276 to 294 MB during 5 minutes of My Space Bubble | `adb shell dumpsys meminfo com.alu.safetouch` on the phone |
