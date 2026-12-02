@@ -14,11 +14,12 @@ A parent consents first, confirming by an emailed code. A grown-ups area, behind
 
 | | |
 |---|---|
-| **Walkthrough video, part 1** | <https://drive.google.com/file/d/150w3CpT56D7EQpa-0JFLTIietCD34cpX/view?usp=sharing> |
-| **Walkthrough video, part 2** | <https://drive.google.com/file/d/1JzQpt8upAtpz01TeV0gTMEao6Yh_i4RG/view?usp=sharing> |
+| **Walkthrough video (final app)** | <https://drive.google.com/file/d/1SoHVzVPsv8q6HQRLMEX3PHhbqoZdXk-n/view?usp=drive_link> |
+| **Earlier walkthrough, part 1** | <https://drive.google.com/file/d/150w3CpT56D7EQpa-0JFLTIietCD34cpX/view?usp=sharing> |
+| **Earlier walkthrough, part 2** | <https://drive.google.com/file/d/1JzQpt8upAtpz01TeV0gTMEao6Yh_i4RG/view?usp=sharing> |
 | **Technical report (PDF)** | <https://drive.google.com/file/d/1EdFF53G_4J6cSFVvZaDhoYj14elDZ1CL/view?usp=sharing> |
 | **GitHub repository** | <https://github.com/audreym101/SafeTouch> (branch `audrey`) |
-| **Earlier demo (initial build)** | <[https://youtu.be/FnD_9e-jiUc](https://drive.google.com/file/d/1JzQpt8upAtpz01TeV0gTMEao6Yh_i4RG/view?usp=sharing)> |
+| **Earlier demo (initial build)** | <https://youtu.be/FnD_9e-jiUc> |
 | **Figma prototype** | [Open in Figma](https://www.figma.com/proto/LGF1ZxkHqCZH1Lswr6zrMm/Untitled?page-id=1%3A1521&node-id=1-2914&p=f&viewport=165%2C-166%2C0.17&t=y4xb4JWYI30hmsgq-1&scaling=min-zoom&content-scaling=fixed&starting-point-node-id=1%3A2890&show-proto-sidebar=1) |
 | **Platform** | Android 8.0+ (API 26), ARM64, OpenGL ES 3. No camera, ARCore or Google Play Services for AR needed |
 | **Built with** | Unity 6 LTS (3D, Input System, uGUI), C#; Node.js + Express API on Render with MongoDB Atlas |
@@ -38,6 +39,7 @@ A parent consents first, confirming by an emailed code. A grown-ups area, behind
 9. [Designs](#9-designs)
 10. [Assets, hardware and deployment](#10-assets-hardware-and-deployment)
 11. [Privacy and child safety](#11-privacy-and-child-safety)
+12. [Panel feedback and what changed](#12-panel-feedback-and-what-changed)
 
 ---
 
@@ -79,7 +81,7 @@ FR and NFR numbers are the requirements in the approved proposal (§3.3).
 | Cinematic 3D world *(added)* | A world that looks real holds attention and makes the situations feel true | **Completed, not yet tried on a phone.** A real sky, soft shadows, a film colour grade, a park with a house, pine trees and people, a classroom for school stories, and a camera that jolts and moves in at the key moments | `AR/Stage3D.cs`, `AR/CinematicLook.cs`, [docs/3d-mode.md](docs/3d-mode.md) |
 | Optional anonymous progress sync | Totals for the evaluation | **Completed, off by default.** Only a grown-up can switch it on | `Services/CloudSyncService.cs`, `backend/src/app.js` |
 | Recorded Kinyarwanda narration | Children who cannot read yet | **Partial.** The phone's own text-to-speech reads English. Kinyarwanda voices are missing on most phones | `Voice/ReadAloud.cs`, [docs/assets.md](docs/assets.md) |
-| Expert content review and pilot with children | Validate the content and measure learning | **Not yet done.** Planned after the ethics approval | [docs/deployment-plan.md](docs/deployment-plan.md) |
+| Expert content review and pilot with children | Validate the content and measure learning | **In progress.** After ethics approval, 13 parents and guardians in Kigali answered the questionnaire (13 to 16 November 2026), and two children tried the app with a parent watching. The children's pre- and post-assessment, the System Usability Scale and the expert content review are still to be done | [docs/deployment-plan.md](docs/deployment-plan.md), report Appendix E |
 
 Paths in the Evidence column are under `Assets/SafeTouch/Scripts/` unless they start with `backend/` or `docs/`.
 
@@ -117,8 +119,9 @@ Paths in the Evidence column are under `Assets/SafeTouch/Scripts/` unless they s
 
 ### 3.1 Just try the app (no Unity needed)
 
-1. Copy `SafeTouch.apk` (in the submission ZIP) to an Android 8.0+ phone.
-2. Open it and allow installing from this source when Android asks. Nothing else needs installing.
+1. Download [`releases/SafeTouch-android.zip`](https://github.com/audreym101/SafeTouch/raw/audrey/releases/SafeTouch-android.zip) (about 47 MB) from this repository.
+2. Unzip it and copy `SafeTouch apk.apk` to an Android 8.0+ phone.
+3. Open it on the phone and allow installing from this source when Android asks. Nothing else needs installing.
 
 ### 3.2 Set up the development environment
 
@@ -206,9 +209,10 @@ The live API runs on Render from branch `audrey`; [docs/mongodb.md](docs/mongodb
 
 | Strategy | Why it was chosen | How it was done | Results | What changed afterwards |
 |---|---|---|---|---|
-| **Unit testing** (Unity Test Framework, EditMode) | The voice analysis is maths a person cannot check by watching the screen | 46 NUnit test cases feed **synthetic voices** with a known answer (tones, harmonics, noise, silence, at 16 and 44.1 kHz) to `PitchDetector`, `UtteranceSegmenter` and `NoCoach`; localisation tests check every Kinyarwanda string | **46 / 46 pass** in 0.8 s (Unity 6000.0.58f1, batch mode) | A rising "no?" now gets its own tip, and every voice rule has a test that keeps it working |
+| **Unit testing** (Unity Test Framework, EditMode) | The voice analysis is maths a person cannot check by watching the screen | 62 NUnit test cases. They feed **synthetic voices** with a known answer (tones, harmonics, noise, silence, at 16 and 44.1 kHz) to `PitchDetector` (10), `UtteranceSegmenter` (9) and `NoCoach` (15), check the voice maths (4), check every Kinyarwanda string (10), and check that My NO keeps only the recordings it should (14) | **62 / 62 pass** in the Test Runner (Unity 6000.0.58f1); the first 46 also pass in 0.8 s in batch mode | A rising "no?" now gets its own tip, and every voice rule has a test that keeps it working |
 | **Integration / API testing** (`node:test`) | The consent flow touches validation, storage, email and security together | 71 tests start the real Express app on a random port with an in-memory store and call it over HTTP. They cover the happy path and the error cases: wrong code, too many tries, expired code, rate limits, bad input, HTML in names, withdrawal. GitHub Actions runs them on every push (`.github/workflows/backend.yml`) | **71 / 71 pass** | Unity's `JsonUtility` sends `[]` and `""` for empty values, which the API refused; validation now accepts them, with a test. The email change sent the code to the old address; fixed, with tests |
 | **Compatibility testing** (screen sizes) | Children use whatever phone or tablet the family has | **SafeTouch > 7. Render Screens On Phones And Tablets** renders every screen on 5 devices: Samsung A70 (20:9), a 16:9 phone, a 720p phone, a 4:3 tablet and a 16:10 tablet. It reports text that overflows or overlaps | **0 layout problems** on all 5 ([docs/designs/devices](docs/designs/devices)) | The renders showed the size buttons on every screen and scenery hidden in portrait; both were fixed |
+| **User testing** (parents and guardians) | The people the app is for must find it useful and appropriate | A questionnaire for parents and guardians in Kigali, after ethics approval. Some answered after a demonstration, and two after their child tried the app with them | **13 responses** (13 to 16 November 2026); the seven who had seen the app rated each part (report Section 4.5.7 and Appendix E). Testing with children is still going on | The children's pre- and post-assessment results will be added to the report's Table 4.4 when the sessions are done |
 | **Functional and device testing** (on a phone) | Touch, performance and the microphone only behave truly on real hardware | The APK was installed on the developer's Android phone and every lesson was played. (That earlier build also had a camera mode, since removed: see *Scope changes*) | Shown in the walkthrough video | Bugs found on the phone were fixed: the email-change code went to the old address, and a parent had to log in again after a quick trip to the mail app (there is now a 5-minute grace). Keza drifting in the camera picture is gone with the camera mode |
 
 **Different inputs and how the system responds** (each case is covered by an automated test or shown in the video)
@@ -233,7 +237,7 @@ The live API runs on Render from branch `audrey`; [docs/mongodb.md](docs/mongodb
 - Cartoons, icons, floor zones and effects are drawn in code, with no large textures.
 - Music and sound effects are made in code on a background thread at start-up, so there are no audio files.
 - One scene, and every screen is built once at start and then reused.
-- The APK is about 40 MB.
+- The installed APK is about 400 MB, most of it the 3D models and scenery.
 
 **Software environments checked**
 
@@ -245,7 +249,16 @@ The live API runs on Render from branch `audrey`; [docs/mongodb.md](docs/mongodb
 | Node.js, Ubuntu (GitHub Actions) | 22 LTS | 71 API tests on every push |
 | Render and MongoDB Atlas | Free plan, M0 | Live consent, login and email-change flows |
 
-**Measuring on phones:** for FPS, use the Unity Profiler over USB (**Development Build** + **Autoconnect Profiler**); for memory, `adb shell dumpsys meminfo com.alu.safetouch`. For each phone, record the FPS, memory and battery use in a lesson. The results for a low-end and a higher-end phone are in the technical report.
+**Measured results (Samsung Galaxy A70)**
+
+| Measure | Result | How it was measured |
+|---|---|---|
+| Install size (APK) | About 400 MB | On the phone |
+| Battery use during a full test session | 3% (about 135 mAh of 4,500 mAh) | On the phone |
+| Frame rate | Mostly under 16 ms per frame (about 60 FPS), with short spikes up to about 33 ms (30 FPS) | Unity Profiler in the Editor |
+| Memory (total PSS) | About 276 to 294 MB during 5 minutes of My Space Bubble | `adb shell dumpsys meminfo com.alu.safetouch` on the phone |
+
+**To measure on another phone:** for FPS, use the Unity Profiler over USB (**Development Build** + **Autoconnect Profiler**); for memory, `adb shell dumpsys meminfo com.alu.safetouch`.
 
 ## 7. Code quality, OOP and algorithms
 
@@ -398,6 +411,20 @@ Where people and props stand around Keza, in metres. Drawn for the AR plan; the 
 - **Anonymous sync** is off by default, and only a grown-up can switch it on. Switching it off deletes the server copy.
 - **The content:** scenario wording is non-graphic, and every answer ends by pointing the child to a trusted adult. All content is reviewed by child-protection experts before any child uses the app.
 - **What it is not:** SafeTouch is an educational tool. It does not diagnose, investigate or replace child-protection services.
+
+## 12. Panel feedback and what changed
+
+The defence panel's feedback, and where each point stands in the code and the report. The full explanation is in Appendix A of the final report.
+
+| Panel feedback | What was done | Status |
+|---|---|---|
+| Replace news sources and 2005 references with recent peer-reviewed research | The report's problem statement and literature review now use recent peer-reviewed studies and national surveys | **Done** (report) |
+| Show how SafeTouch builds on modern child-safety tools and the Rwandan context | A new report section (2.6.2) shows what SafeTouch takes from current tools (Safe City, the Chinese Doll programme, a Tanzanian game, behavioural skills training) and lists the Rwandan content: Kinyarwanda, Keza and Ganza, IZU volunteers among the trusted adults, greeting an elder politely, a nurse at the health centre, and Rwandan helplines | **Done** (report) |
+| Make each objective SMART | Each objective is now one goal with its own measurable target | **Done** (report) |
+| Add an audio or chat feature for deeper explanations and follow-up questions | Read-aloud already reads every card, and 9 to 11 year olds get *Think deeper*. An "Ask Keza" helper that explains each answer and offers follow-up questions is designed (report Recommendation 7) | **Planned**, not yet in the app |
+| Scale the maths security check with age | The grown-up check is a sum written in words (`UI/Screens/ParentGateScreen.cs`). A harder question for the Guardian module (9 to 11), with a new question after every wrong answer, is designed (report Recommendation 6) | **Planned**, not yet in the app |
+| Present pre- and post-intervention data | The pre- and post-assessment sheet is ready (report Appendix C.1), and 13 parent responses are reported. The children's sessions are still going on, so Table 4.4 shows what exists so far and no numbers were estimated | **In progress** |
+| Start every major topic on a new page | Every chapter, the references and each appendix start on a new page | **Done** (report) |
 
 ---
 
