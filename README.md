@@ -15,6 +15,8 @@ A parent consents first, confirming by an emailed code. A grown-ups area, behind
 | | |
 |---|---|
 | **Walkthrough video (final app)** | <https://drive.google.com/file/d/1SoHVzVPsv8q6HQRLMEX3PHhbqoZdXk-n/view?usp=drive_link> |
+| **SafeTouch APK (Android app)** | <https://drive.google.com/file/d/12Cbt06qKZ_DRtT6pSSkuKyoJXDvrN-z4/view?usp=drive_link> |
+| **Slides** | <https://docs.google.com/presentation/d/11pZDm7RtZP0jWIlbLVvvXbUxQKte1ffR/edit?usp=sharing&ouid=108856344753909988670&rtpof=true&sd=true> |
 | **Earlier walkthrough, part 1** | <https://drive.google.com/file/d/150w3CpT56D7EQpa-0JFLTIietCD34cpX/view?usp=sharing> |
 | **Earlier walkthrough, part 2** | <https://drive.google.com/file/d/1JzQpt8upAtpz01TeV0gTMEao6Yh_i4RG/view?usp=sharing> |
 | **Technical report (PDF)** | <https://drive.google.com/file/d/1EdFF53G_4J6cSFVvZaDhoYj14elDZ1CL/view?usp=sharing> |
@@ -119,8 +121,8 @@ Paths in the Evidence column are under `Assets/SafeTouch/Scripts/` unless they s
 
 ### 3.1 Just try the app (no Unity needed)
 
-1. Download [`releases/SafeTouch-android.zip`](https://github.com/audreym101/SafeTouch/raw/audrey/releases/SafeTouch-android.zip) (about 47 MB) from this repository.
-2. Unzip it and copy `SafeTouch apk.apk` to an Android 8.0+ phone.
+1. Download the APK [from Google Drive](https://drive.google.com/file/d/12Cbt06qKZ_DRtT6pSSkuKyoJXDvrN-z4/view?usp=drive_link), or download [`releases/SafeTouch-android.zip`](https://github.com/audreym101/SafeTouch/raw/audrey/releases/SafeTouch-android.zip) (about 47 MB) from this repository and unzip it.
+2. Copy the APK to an Android 8.0+ phone.
 3. Open it on the phone and allow installing from this source when Android asks. Nothing else needs installing.
 
 ### 3.2 Set up the development environment
